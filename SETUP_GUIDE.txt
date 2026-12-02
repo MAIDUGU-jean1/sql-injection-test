@@ -1,0 +1,239 @@
+================================================================================
+MARKETX — COMPLETE INSTALLATION, CONFIGURATION & OPERATIONS GUIDE (SETUP_GUIDE)
+================================================================================
+
+1. PROJECT OVERVIEW
+--------------------------------------------------------------------------------
+MarketX is a Pure PHP 8.2+ multi-vendor e-commerce marketplace integrated with:
+  1) MarketX Marketplace (Buyers, Sellers, Administrators, Super Administrator)
+  2) MarketX Security Lab (isolated vulnerable vs. secure training environment)
+  3) MarketX Forensics Center (security event logging, incidents, SHA-256 exports)
+
+The normal marketplace (`marketx` database) and the isolated security laboratory
+(`marketx_lab` database) are strictly separated at both configuration and schema levels.
+
+2. SYSTEM REQUIREMENTS & REQUIRED PHP EXTENSIONS
+--------------------------------------------------------------------------------
+- PHP 8.2 or newer (tested on PHP 8.4)
+- MySQL 8.0+ or MariaDB 10.6+
+- Apache 2.4+ with mod_rewrite and mod_headers enabled (or PHP built-in server for local testing)
+- Required PHP Extensions:
+    * pdo
+    * pdo_mysql
+    * fileinfo
+    * mbstring
+    * json
+    * openssl
+    * session
+- Verify PHP version and extensions:
+    php -v
+    php -m
+
+3. INSTALLING APACHE, PHP, AND MYSQL (UBUNTU LINUX OR XAMPP)
+--------------------------------------------------------------------------------
+[Option A: Ubuntu / Debian Linux]
+  sudo apt update
+  sudo apt install -y apache2 mysql-server php8.2 libapache2-mod-php8.2 \
+       php8.2-mysql php8.2-mbstring php8.2-xml php8.2-curl php8.2-zip
+  sudo a2enmod rewrite headers
+  sudo systemctl enable --now apache2 mysql
+
+[Option B: XAMPP (Windows / macOS / Linux)]
+  1. Download and install XAMPP with PHP 8.2+ from https://www.apachefriends.org/
+  2. Start "Apache" and "MySQL" in the XAMPP Control Panel.
+  3. Place the MarketX folder inside C:\xampp\htdocs\MarketX (Windows)
+     or /opt/lampp/htdocs/MarketX (Linux).
+
+4. CREATING THE PROJECT & LABORATORY DATABASES
+--------------------------------------------------------------------------------
+Log into MySQL as root (or XAMPP phpMyAdmin SQL tab):
+  mysql -u root -p
+
+Execute the following SQL statements to create two isolated databases and users:
+
+  CREATE DATABASE IF NOT EXISTS marketx
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+  CREATE DATABASE IF NOT EXISTS marketx_lab
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+  CREATE USER IF NOT EXISTS 'marketx_user'@'localhost' IDENTIFIED BY 'StrongMarketXPass2026!';
+  GRANT ALL PRIVILEGES ON marketx.* TO 'marketx_user'@'localhost';
+
+  CREATE USER IF NOT EXISTS 'marketx_lab_user'@'localhost' IDENTIFIED BY 'StrongLabOnlyPass2026!';
+  GRANT SELECT, INSERT, UPDATE, DELETE ON marketx_lab.* TO 'marketx_lab_user'@'localhost';
+
+  FLUSH PRIVILEGES;
+  EXIT;
+
+Note: Notice that `marketx_lab_user` does NOT have DROP/ALTER/CREATE privileges and
+has zero access to the `marketx` database.
+
+5. EXECUTING SCHEMA AND SEED SQL SCRIPTS
+--------------------------------------------------------------------------------
+From the MarketX project root directory:
+
+  # 1. Marketplace & Forensics Schema
+  mysql -u marketx_user -p marketx < database/schema.sql
+
+  # 2. Marketplace & Forensics Seed Data (roles, products, orders, forensic cases)
+  mysql -u marketx_user -p marketx < database/seed.sql
+
+  # 3. Isolated Security Laboratory Schema
+  mysql -u root -p marketx_lab < database/lab_schema.sql
+
+  # 4. Isolated Security Laboratory Seed Data (synthetic accounts & exercises)
+  mysql -u root -p marketx_lab < database/lab_seed.sql
+
+On XAMPP Windows (PowerShell / CMD):
+  C:\xampp\mysql\bin\mysql.exe -u root marketx < database\schema.sql
+  C:\xampp\mysql\bin\mysql.exe -u root marketx < database\seed.sql
+  C:\xampp\mysql\bin\mysql.exe -u root marketx_lab < database\lab_schema.sql
+  C:\xampp\mysql\bin\mysql.exe -u root marketx_lab < database\lab_seed.sql
+
+6. CONFIGURING DATABASE CREDENTIALS & APPLICATION URL (.env)
+--------------------------------------------------------------------------------
+Copy `.env.example` to `.env` in the project root:
+  cp .env.example .env
+
+Edit `.env`:
+  APP_ENV=development
+  APP_NAME=MarketX
+  APP_URL=http://marketx.local
+  APP_TIMEZONE=UTC
+  APP_DEBUG=true
+  LAB_ENABLED=true
+
+  DB_HOST=127.0.0.1
+  DB_PORT=3306
+  DB_DATABASE=marketx
+  DB_USERNAME=marketx_user
+  DB_PASSWORD=StrongMarketXPass2026!
+
+  LAB_DB_HOST=127.0.0.1
+  LAB_DB_PORT=3306
+  LAB_DB_DATABASE=marketx_lab
+  LAB_DB_USERNAME=marketx_lab_user
+  LAB_DB_PASSWORD=StrongLabOnlyPass2026!
+
+  SESSION_NAME=MARKETX_SESSID
+  SESSION_SECURE=false
+
+Ensure writable storage permissions on Linux:
+  chmod -R 750 storage public/assets/uploads
+  chown -R www-data:www-data storage public/assets/uploads
+
+7. CONFIGURING APACHE VIRTUAL HOST & DOCUMENT ROOT
+--------------------------------------------------------------------------------
+CRITICAL SECURITY RULE: Point Apache's DocumentRoot directly to `public/` so that
+`app/`, `config/`, `database/`, `storage/`, and `.env` are NEVER web-accessible.
+
+Create `/etc/apache2/sites-available/marketx.conf`:
+
+  <VirtualHost *:80>
+      ServerName marketx.local
+      DocumentRoot /var/www/MarketX/public
+
+      <Directory /var/www/MarketX/public>
+          Options -Indexes +FollowSymLinks
+          AllowOverride All
+          Require all granted
+      </Directory>
+
+      ErrorLog ${APACHE_LOG_DIR}/marketx_error.log
+      CustomLog ${APACHE_LOG_DIR}/marketx_access.log combined
+  </VirtualHost>
+
+Enable site and local host mapping:
+  echo "127.0.0.1 marketx.local" | sudo tee -a /etc/hosts
+  sudo a2ensite marketx.conf
+  sudo systemctl reload apache2
+
+8. STARTING THE APPLICATION LOCALLY (QUICK DEV OPTION)
+--------------------------------------------------------------------------------
+You can also start PHP's built-in development server from the project root:
+  php -S 127.0.0.1:8080 -t public
+
+Then open your browser at:
+  http://127.0.0.1:8080
+
+9. DEMONSTRATION ACCOUNTS & DASHBOARD ACCESS
+--------------------------------------------------------------------------------
+Log in at `/login` using any of the seeded demonstration accounts:
+
+  Role             Email                     Initial Password
+  ---------------  ------------------------  -----------------------
+  Super Admin      superadmin@marketx.test   MarketX@Super2026!
+  Administrator    admin@marketx.test        MarketX@Admin2026!
+  Seller           seller@marketx.test       MarketX@Seller2026!
+  Buyer            buyer@marketx.test        MarketX@Buyer2026!
+
+Dashboard URLs after login:
+  * Buyer Dashboard:       /buyer
+  * Seller Studio:         /seller
+  * Administrator Panel:   /admin
+  * Super Admin Console:   /super-admin
+  * Forensics Center:      /forensics  (Admin & Super Admin)
+  * Security Lab:          /lab        (Authenticated users when LAB_ENABLED=true)
+
+10. ENABLING, DISABLING, AND RESTORING THE SECURITY LABORATORY
+--------------------------------------------------------------------------------
+Enable Security Lab (local training only):
+  Set in `.env`:
+    APP_ENV=lab
+    LAB_ENABLED=true
+
+Disable Security Lab (Protected Deployment):
+  Set in `.env`:
+    APP_ENV=production
+    LAB_ENABLED=false
+  Note: When APP_ENV=production, `EnvironmentMiddleware` forcibly blocks all
+  `/lab/*` routes with HTTP 403 regardless of LAB_ENABLED.
+
+Restore the Laboratory Database to Clean Initial State:
+  mysql -u root -p marketx_lab < database/lab_schema.sql
+  mysql -u root -p marketx_lab < database/lab_seed.sql
+  rm -f storage/private_uploads/lab_uploads/vuln_*
+
+11. RUNNING APPLICATION TESTS
+--------------------------------------------------------------------------------
+Run the automated PHP test suite from the project root:
+  php tests/run.php
+
+Check PHP syntax across all source files:
+  find app config routes public resources -name "*.php" -print0 | xargs -0 -n1 php -l
+
+12. DEPLOYING THE PROTECTED VERSION (PRODUCTION CHECKLIST)
+--------------------------------------------------------------------------------
+1. Set `APP_ENV=production`, `APP_DEBUG=false`, and `LAB_ENABLED=false` in `.env`.
+2. Change all 4 demonstration account passwords via `/account/profile` or SQL.
+3. Enable HTTPS (Let's Encrypt / TLS certificate) and set `SESSION_SECURE=true`.
+4. Confirm `DocumentRoot` points strictly to `/path/to/MarketX/public`.
+5. Remove or drop `marketx_lab` on internet-facing deployments.
+6. Verify `public/assets/uploads/.htaccess` disables PHP execution.
+
+13. CONFIGURING DATABASE BACKUPS
+--------------------------------------------------------------------------------
+[In-App Super Admin Backups]
+  Sign in as Super Administrator -> `/super-admin/backups` -> "Generate SQL Snapshot".
+  Snapshots are stored in `storage/backups/` with SHA-256 digests.
+
+[Automated Linux Cron Backup]
+  0 2 * * * mysqldump -u marketx_user -p'StrongMarketXPass2026!' marketx | gzip > /var/backups/marketx_$(date +\%F).sql.gz
+
+14. TROUBLESHOOTING COMMON ERRORS
+--------------------------------------------------------------------------------
+- "404 Not Found" on sub-routes (/login, /products):
+    * Ensure Apache `mod_rewrite` is enabled (`sudo a2enmod rewrite`) and
+      `AllowOverride All` is set for `public/`.
+- "Unable to connect to Marketplace database":
+    * Verify MySQL service is running (`sudo systemctl status mysql`).
+    * Confirm `.env` DB_HOST is `127.0.0.1` (avoids Unix socket mismatch).
+    * Verify `pdo_mysql` is enabled in `php -m`.
+- "Permission denied" on uploads, evidence exports, or logs:
+    * Run `chmod -R 750 storage public/assets/uploads` and ensure the web
+      server user (`www-data` or `daemon`) owns those directories.
+- Blank page / HTTP 500:
+    * Inspect `storage/logs/app_error.log` and `/var/log/apache2/marketx_error.log`.
+================================================================================
+

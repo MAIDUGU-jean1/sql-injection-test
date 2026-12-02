@@ -1,0 +1,8 @@
+# Isolated Lab Upload Jail — PHP and script execution is strictly disabled
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+SetHandler default-handler
+Require all denied
+Options -ExecCGI -Indexes
+
