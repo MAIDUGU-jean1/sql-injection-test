@@ -1,21 +1,20 @@
 <?php
-declare(strict_types=1);
 
-use App\Core\App;
-use App\Core\Autoloader;
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 
-$rootPath = dirname(__DIR__);
+define('LARAVEL_START', microtime(true));
 
-// Load PSR-4 autoloader and helper functions (works with or without composer install)
-require_once $rootPath . '/app/Core/Autoloader.php';
-Autoloader::register($rootPath);
-require_once $rootPath . '/app/Helpers/functions.php';
-
-if (is_file($rootPath . '/vendor/autoload.php')) {
-    require_once $rootPath . '/vendor/autoload.php';
+// Determine if the application is in maintenance mode...
+if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
+    require $maintenance;
 }
 
-$app = new App($rootPath);
-$response = $app->run();
-$response->send();
+// Register the Composer autoloader...
+require __DIR__.'/../vendor/autoload.php';
 
+// Bootstrap Laravel and handle the request...
+/** @var Application $app */
+$app = require_once __DIR__.'/../bootstrap/app.php';
+
+$app->handleRequest(Request::capture());

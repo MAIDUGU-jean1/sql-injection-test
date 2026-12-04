@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Request;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Hardened marketplace image upload handler.
@@ -26,30 +28,39 @@ final class UploadService
     }
 
     /**
-     * @param array<string, mixed>|null $file
+     * @param UploadedFile|array<string, mixed>|null $file
      * @return array{ok: bool, path?: string, message?: string}
      */
-    public function uploadImage(?array $file, string $subDir, int $actorUserId, Request $request, int $maxBytes = 2097152): array
+    public function uploadImage(UploadedFile|array|null $file, string $subDir, int $actorUserId, Request $request, int $maxBytes = 2097152): array
     {
-        if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-            return ['ok' => false, 'message' => 'No image file provided.'];
+        if ($file instanceof UploadedFile) {
+            if (!$file->isValid()) {
+                return ['ok' => false, 'message' => 'Upload failed with error code ' . $file->getError()];
+            }
+            $size = (int) $file->getSize();
+            $tmpPath = $file->getRealPath() ?: $file->getPathname();
+            $origName = basename($file->getClientOriginalName());
+            $reportedMime = (string) $file->getClientMimeType();
+        } else {
+            if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                return ['ok' => false, 'message' => 'No image file provided.'];
+            }
+            if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+                return ['ok' => false, 'message' => 'Upload failed with error code ' . (int) $file['error']];
+            }
+            $size = (int) ($file['size'] ?? 0);
+            $tmpPath = (string) ($file['tmp_name'] ?? '');
+            $origName = basename((string) ($file['name'] ?? 'upload'));
+            $reportedMime = (string) ($file['type'] ?? '');
         }
 
-        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'message' => 'Upload failed with error code ' . (int) $file['error']];
-        }
-
-        $size = (int) ($file['size'] ?? 0);
         if ($size <= 0 || $size > $maxBytes) {
             return ['ok' => false, 'message' => 'Image must be between 1 byte and 2 MB.'];
         }
-
-        $tmpPath = (string) ($file['tmp_name'] ?? '');
         if ($tmpPath === '' || !is_file($tmpPath)) {
             return ['ok' => false, 'message' => 'Temporary upload file not found.'];
         }
 
-        $origName = basename((string) ($file['name'] ?? 'upload'));
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $detectedMime = (string) $finfo->file($tmpPath);
 
@@ -61,12 +72,12 @@ final class UploadService
                 [
                     'user_id' => $actorUserId,
                     'ip' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                    'path' => $request->path(),
+                    'user_agent' => (string) $request->userAgent(),
+                    'path' => '/' . ltrim($request->path(), '/'),
                     'method' => $request->method(),
                     'object_type' => 'upload',
                     'object_id' => $origName,
-                    'payload' => "detected_mime={$detectedMime};reported_mime=" . ($file['type'] ?? ''),
+                    'payload' => "detected_mime={$detectedMime};reported_mime={$reportedMime}",
                 ]
             );
             return ['ok' => false, 'message' => 'Invalid file type. Only JPEG, PNG, and WebP images are permitted.'];
@@ -90,4 +101,3 @@ final class UploadService
         return ['ok' => true, 'path' => '/assets/uploads/' . $safeSub . '/' . $newFilename];
     }
 }
-

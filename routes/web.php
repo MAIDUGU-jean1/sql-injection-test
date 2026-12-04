@@ -1,46 +1,49 @@
 <?php
+
 declare(strict_types=1);
 
-use App\Controllers\AuthController;
-use App\Controllers\MarketplaceController;
-use App\Controllers\PublicController;
-use App\Middleware\AuthMiddleware;
-
-/** @var \App\Core\Router $router */
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\PublicController;
+use Illuminate\Support\Facades\Route;
 
 // Public Website & Storefront
-$router->get('/', [PublicController::class, 'home']);
-$router->get('/about', [PublicController::class, 'about']);
-$router->get('/contact', [PublicController::class, 'contact']);
-$router->post('/contact', [PublicController::class, 'submitContact']);
-$router->get('/privacy', [PublicController::class, 'privacy']);
-$router->get('/terms', [PublicController::class, 'terms']);
-$router->post('/newsletter/subscribe', [PublicController::class, 'subscribeNewsletter']);
+Route::get('/', [PublicController::class, 'home']);
+Route::get('/about', [PublicController::class, 'about']);
+Route::get('/contact', [PublicController::class, 'contact']);
+Route::post('/contact', [PublicController::class, 'submitContact']);
+Route::get('/privacy', [PublicController::class, 'privacy']);
+Route::get('/terms', [PublicController::class, 'terms']);
+Route::post('/newsletter/subscribe', [PublicController::class, 'subscribeNewsletter']);
 
 // Marketplace Catalog, Storefronts, Cart & Checkout
-$router->get('/products', [MarketplaceController::class, 'catalog']);
-$router->get('/products/{slug}', [MarketplaceController::class, 'productDetail']);
-$router->post('/products/{slug}/review', [MarketplaceController::class, 'submitReview'], [AuthMiddleware::class]);
-$router->get('/categories', [MarketplaceController::class, 'categories']);
-$router->get('/store/{slug}', [MarketplaceController::class, 'storefront']);
+Route::get('/products', [MarketplaceController::class, 'catalog']);
+Route::get('/products/{slug}', [MarketplaceController::class, 'productDetail']);
+Route::post('/products/{slug}/review', [MarketplaceController::class, 'submitReview'])->middleware('mx.auth');
+Route::get('/categories', [MarketplaceController::class, 'categories']);
+Route::get('/store/{slug}', [MarketplaceController::class, 'storefront']);
 
-$router->get('/cart', [MarketplaceController::class, 'cart']);
-$router->post('/cart/add', [MarketplaceController::class, 'addToCart']);
-$router->post('/cart/update', [MarketplaceController::class, 'updateCart']);
-$router->post('/cart/remove', [MarketplaceController::class, 'removeFromCart']);
+Route::get('/cart', [MarketplaceController::class, 'cart']);
+Route::post('/cart/add', [MarketplaceController::class, 'addToCart']);
+Route::post('/cart/update', [MarketplaceController::class, 'updateCart']);
+Route::post('/cart/remove', [MarketplaceController::class, 'removeFromCart']);
 
-$router->get('/checkout', [MarketplaceController::class, 'showCheckout'], [AuthMiddleware::class]);
-$router->post('/checkout', [MarketplaceController::class, 'placeOrder'], [AuthMiddleware::class]);
+Route::get('/checkout', [MarketplaceController::class, 'showCheckout'])->middleware('mx.auth');
+Route::post('/checkout', [MarketplaceController::class, 'placeOrder'])->middleware('mx.auth');
 
 // Authentication
-$router->get('/login', [AuthController::class, 'showLogin']);
-$router->post('/login', [AuthController::class, 'login']);
-$router->get('/register', [AuthController::class, 'showRegister']);
-$router->post('/register', [AuthController::class, 'register']);
-$router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
-$router->get('/forgot-password', [AuthController::class, 'showForgotPassword']);
-$router->post('/forgot-password', [AuthController::class, 'requestPasswordReset']);
-$router->get('/reset-password', [AuthController::class, 'showResetPassword']);
-$router->post('/reset-password', [AuthController::class, 'resetPassword']);
-$router->get('/verify-email', [AuthController::class, 'verifyEmail']);
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login']);
+Route::get('/register', [AuthController::class, 'showRegister']);
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('mx.auth');
+Route::get('/forgot-password', [AuthController::class, 'showForgotPassword']);
+Route::post('/forgot-password', [AuthController::class, 'requestPasswordReset']);
+Route::get('/reset-password', [AuthController::class, 'showResetPassword']);
+Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::get('/verify-email', [AuthController::class, 'verifyEmail']);
 
+require __DIR__ . '/dashboard.php';
+require __DIR__ . '/admin.php';
+require __DIR__ . '/forensics.php';
+require __DIR__ . '/lab.php';

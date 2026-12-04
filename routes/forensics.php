@@ -1,27 +1,24 @@
 <?php
+
 declare(strict_types=1);
 
-use App\Controllers\ForensicsController;
-use App\Middleware\AuthMiddleware;
-use App\Middleware\RoleMiddleware;
+use App\Http\Controllers\ForensicsController;
+use Illuminate\Support\Facades\Route;
 
-/** @var \App\Core\Router $router */
+Route::middleware(['mx.auth', 'mx.role:admin,super_admin'])->prefix('forensics')->group(function (): void {
+    Route::get('/', [ForensicsController::class, 'index']);
+    Route::get('/events', [ForensicsController::class, 'events']);
+    Route::get('/events/{id}', [ForensicsController::class, 'eventDetail']);
+    Route::post('/events/{id}/status', [ForensicsController::class, 'updateEventStatus']);
 
-$forensicsMw = [AuthMiddleware::class, new RoleMiddleware(['admin', 'super_admin'])];
+    Route::get('/incidents', [ForensicsController::class, 'incidents']);
+    Route::post('/incidents/create', [ForensicsController::class, 'createIncident']);
+    Route::get('/incidents/{id}', [ForensicsController::class, 'incidentDetail']);
+    Route::post('/incidents/{id}/attach', [ForensicsController::class, 'attachEvidence']);
+    Route::post('/incidents/{id}/note', [ForensicsController::class, 'addNote']);
+    Route::post('/incidents/{id}/findings', [ForensicsController::class, 'updateFindings']);
 
-$router->get('/forensics', [ForensicsController::class, 'index'], $forensicsMw);
-$router->get('/forensics/events', [ForensicsController::class, 'events'], $forensicsMw);
-$router->get('/forensics/events/{id}', [ForensicsController::class, 'eventDetail'], $forensicsMw);
-$router->post('/forensics/events/{id}/status', [ForensicsController::class, 'updateEventStatus'], $forensicsMw);
-
-$router->get('/forensics/incidents', [ForensicsController::class, 'incidents'], $forensicsMw);
-$router->post('/forensics/incidents/create', [ForensicsController::class, 'createIncident'], $forensicsMw);
-$router->get('/forensics/incidents/{id}', [ForensicsController::class, 'incidentDetail'], $forensicsMw);
-$router->post('/forensics/incidents/{id}/attach', [ForensicsController::class, 'attachEvidence'], $forensicsMw);
-$router->post('/forensics/incidents/{id}/note', [ForensicsController::class, 'addNote'], $forensicsMw);
-$router->post('/forensics/incidents/{id}/findings', [ForensicsController::class, 'updateFindings'], $forensicsMw);
-
-$router->get('/forensics/exports', [ForensicsController::class, 'exports'], $forensicsMw);
-$router->post('/forensics/export', [ForensicsController::class, 'createExport'], $forensicsMw);
-$router->post('/forensics/exports/{id}/verify', [ForensicsController::class, 'verifyExport'], $forensicsMw);
-
+    Route::get('/exports', [ForensicsController::class, 'exports']);
+    Route::post('/export', [ForensicsController::class, 'createExport']);
+    Route::post('/exports/{id}/verify', [ForensicsController::class, 'verifyExport']);
+});

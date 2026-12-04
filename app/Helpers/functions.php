@@ -1,49 +1,12 @@
 <?php
 declare(strict_types=1);
 
-use App\Core\Env;
-use App\Core\Session;
-use App\Security\Csrf;
-
-if (!function_exists('e')) {
-    /**
-     * Context-safe HTML output escaping helper.
-     */
-    function e(mixed $value): string
-    {
-        return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    }
-}
-
-if (!function_exists('csrf_token')) {
-    function csrf_token(): string
-    {
-        return Csrf::token();
-    }
-}
-
-if (!function_exists('csrf_field')) {
-    function csrf_field(): string
-    {
-        return '<input type="hidden" name="_csrf_token" value="' . e(Csrf::token()) . '">';
-    }
-}
+use Illuminate\Support\Facades\Session;
 
 if (!function_exists('flash')) {
     function flash(string $key, mixed $default = null): mixed
     {
-        return Session::getFlash($key, $default);
-    }
-}
-
-if (!function_exists('old')) {
-    function old(string $key, mixed $default = ''): string
-    {
-        $old = Session::get('_old_input', []);
-        if (is_array($old) && array_key_exists($key, $old)) {
-            return (string) $old[$key];
-        }
-        return (string) $default;
+        return Session::get($key, $default);
     }
 }
 
@@ -62,7 +25,7 @@ if (!function_exists('format_date')) {
         }
         try {
             $dt = new DateTimeImmutable($utcDatetime, new DateTimeZone('UTC'));
-            $tz = (string) Env::get('APP_TIMEZONE', 'UTC');
+            $tz = (string) config('app.timezone', 'UTC');
             return $dt->setTimezone(new DateTimeZone($tz))->format($format);
         } catch (Throwable) {
             return $utcDatetime;
@@ -82,14 +45,21 @@ if (!function_exists('str_slug')) {
 if (!function_exists('is_active_path')) {
     function is_active_path(string $currentPath, string $prefix, bool $exact = false): bool
     {
-        if ($exact) {
-            return $currentPath === $prefix;
+        $normalized = '/' . ltrim($currentPath, '/');
+        if ($normalized !== '/') {
+            $normalized = rtrim($normalized, '/');
         }
-        return $currentPath === $prefix || str_starts_with($currentPath, rtrim($prefix, '/') . '/');
+        if ($exact) {
+            return $normalized === $prefix;
+        }
+        return $normalized === $prefix || str_starts_with($normalized, rtrim($prefix, '/') . '/');
     }
 }
 
 if (!function_exists('role_dashboard_path')) {
+    /**
+     * @param string[] $roles
+     */
     function role_dashboard_path(array $roles): string
     {
         if (in_array('super_admin', $roles, true)) {
@@ -104,4 +74,3 @@ if (!function_exists('role_dashboard_path')) {
         return '/buyer';
     }
 }
-

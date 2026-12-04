@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Session;
+use Illuminate\Support\Facades\Session;
 use PDO;
 
 /**
@@ -201,7 +201,7 @@ final class CartService
         $token = Session::get('_guest_cart_token');
         if (!is_string($token) || $token === '') {
             $token = bin2hex(random_bytes(16));
-            Session::set('_guest_cart_token', $token);
+            Session::put('_guest_cart_token', $token);
         }
         return $token;
     }

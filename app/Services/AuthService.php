@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Request;
-use App\Core\Session;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
 use App\Models\User;
 use App\Security\PasswordHasher;
 use PDO;
@@ -188,13 +188,13 @@ final class AuthService
 
         $userId = (int) $row['id'];
         Session::regenerate();
-        Session::set('auth_user_id', $userId);
-        Session::set('auth_logged_in_at', gmdate('Y-m-d H:i:s'));
+        Session::put('auth_user_id', $userId);
+        Session::put('auth_logged_in_at', gmdate('Y-m-d H:i:s'));
 
         $this->db->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP(), last_login_ip = :ip WHERE id = :id')
             ->execute([':ip' => $request->ip(), ':id' => $userId]);
 
-        $sid = Session::id();
+        $sid = Session::getId();
         if ($sid !== '') {
             $this->db->prepare(
                 'INSERT INTO user_sessions (user_id, session_id, ip_address, user_agent, is_active, last_activity_at, created_at)
@@ -204,7 +204,7 @@ final class AuthService
                 ':uid' => $userId,
                 ':sid' => substr($sid, 0, 128),
                 ':ip' => $request->ip(),
-                ':ua' => substr($request->userAgent(), 0, 500),
+                ':ua' => substr((string) $request->userAgent(), 0, 500),
             ]);
         }
 
@@ -215,8 +215,8 @@ final class AuthService
             [
                 'user_id' => $userId,
                 'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'path' => $request->path(),
+                'user_agent' => (string) $request->userAgent(),
+                'path' => '/' . ltrim($request->path(), '/'),
                 'method' => $request->method(),
                 'object_type' => 'user',
                 'object_id' => (string) $userId,
@@ -234,7 +234,7 @@ final class AuthService
 
     public function logout(?int $userId, Request $request): void
     {
-        $sid = Session::id();
+        $sid = Session::getId();
         if ($sid !== '') {
             $this->db->prepare('UPDATE user_sessions SET is_active = 0, revoked_at = UTC_TIMESTAMP() WHERE session_id = :sid')
                 ->execute([':sid' => $sid]);
@@ -248,8 +248,8 @@ final class AuthService
                 [
                     'user_id' => $userId,
                     'ip' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                    'path' => $request->path(),
+                    'user_agent' => (string) $request->userAgent(),
+                    'path' => '/' . ltrim($request->path(), '/'),
                     'method' => $request->method(),
                     'object_type' => 'user',
                     'object_id' => (string) $userId,
@@ -258,7 +258,8 @@ final class AuthService
             );
         }
 
-        Session::destroy();
+        Session::invalidate();
+        Session::regenerateToken();
     }
 
     public function createPasswordResetToken(string $email, Request $request): ?string

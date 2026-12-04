@@ -1,38 +1,22 @@
 <?php
+
 declare(strict_types=1);
 
-use App\Controllers\SecurityLabController;
-use App\Middleware\AuthMiddleware;
-use App\Middleware\EnvironmentMiddleware;
+use App\Http\Controllers\SecurityLabController;
+use Illuminate\Support\Facades\Route;
 
-/** @var \App\Core\Router $router */
+// All Security Laboratory routes are strictly gated by EnvironmentMiddleware + MarketXAuthMiddleware.
+Route::middleware(['mx.lab', 'mx.auth'])->prefix('lab')->group(function (): void {
+    Route::get('/', [SecurityLabController::class, 'index']);
+    Route::post('/complete', [SecurityLabController::class, 'markComplete']);
 
-// All Security Laboratory routes are strictly gated by EnvironmentMiddleware + AuthMiddleware.
-$labMw = [EnvironmentMiddleware::class, AuthMiddleware::class];
-
-$router->get('/lab', [SecurityLabController::class, 'index'], $labMw);
-$router->post('/lab/complete', [SecurityLabController::class, 'markComplete'], $labMw);
-
-$router->get('/lab/sqli', [SecurityLabController::class, 'sqli'], $labMw);
-$router->post('/lab/sqli', [SecurityLabController::class, 'sqli'], $labMw);
-
-$router->get('/lab/xss', [SecurityLabController::class, 'xss'], $labMw);
-$router->post('/lab/xss', [SecurityLabController::class, 'xss'], $labMw);
-
-$router->get('/lab/csrf', [SecurityLabController::class, 'csrf'], $labMw);
-$router->post('/lab/csrf', [SecurityLabController::class, 'csrf'], $labMw);
-$router->post('/lab/csrf/vulnerable-submit', [SecurityLabController::class, 'csrfVulnerableSubmit'], $labMw);
-$router->post('/lab/csrf/secure-submit', [SecurityLabController::class, 'csrfSecureSubmit'], $labMw);
-
-$router->get('/lab/idor', [SecurityLabController::class, 'idor'], $labMw);
-$router->post('/lab/idor', [SecurityLabController::class, 'idor'], $labMw);
-
-$router->get('/lab/auth-session', [SecurityLabController::class, 'authSession'], $labMw);
-$router->post('/lab/auth-session', [SecurityLabController::class, 'authSession'], $labMw);
-
-$router->get('/lab/file-upload', [SecurityLabController::class, 'fileUpload'], $labMw);
-$router->post('/lab/file-upload', [SecurityLabController::class, 'fileUpload'], $labMw);
-
-$router->get('/lab/advanced', [SecurityLabController::class, 'advanced'], $labMw);
-$router->post('/lab/advanced', [SecurityLabController::class, 'advanced'], $labMw);
-
+    Route::match(['get', 'post'], '/sqli', [SecurityLabController::class, 'sqli']);
+    Route::match(['get', 'post'], '/xss', [SecurityLabController::class, 'xss']);
+    Route::match(['get', 'post'], '/csrf', [SecurityLabController::class, 'csrf']);
+    Route::post('/csrf/vulnerable-submit', [SecurityLabController::class, 'csrfVulnerableSubmit']);
+    Route::post('/csrf/secure-submit', [SecurityLabController::class, 'csrfSecureSubmit']);
+    Route::match(['get', 'post'], '/idor', [SecurityLabController::class, 'idor']);
+    Route::match(['get', 'post'], '/auth-session', [SecurityLabController::class, 'authSession']);
+    Route::match(['get', 'post'], '/file-upload', [SecurityLabController::class, 'fileUpload']);
+    Route::match(['get', 'post'], '/advanced', [SecurityLabController::class, 'advanced']);
+});

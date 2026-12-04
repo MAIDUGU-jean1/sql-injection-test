@@ -1,9 +1,8 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Security;
-
-use App\Core\Env;
 
 /**
  * Enforces environment isolation rules for the Security Laboratory.
@@ -18,11 +17,11 @@ final class LabIsolationGuard
 
     public static function isLabAllowed(): bool
     {
-        $env = strtolower((string) Env::get('APP_ENV', 'development'));
+        $env = strtolower((string) config('app.env', 'development'));
         if ($env === 'production') {
             return false;
         }
-        return Env::bool('LAB_ENABLED', false);
+        return (bool) config('security.lab_enabled', false);
     }
 
     public static function assertNonDestructiveQuery(string $sql): bool
@@ -36,4 +35,3 @@ final class LabIsolationGuard
         return true;
     }
 }
-

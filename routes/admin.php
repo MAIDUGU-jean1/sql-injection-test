@@ -1,47 +1,45 @@
 <?php
+
 declare(strict_types=1);
 
-use App\Controllers\AdminController;
-use App\Controllers\SuperAdminController;
-use App\Middleware\AuthMiddleware;
-use App\Middleware\RoleMiddleware;
-
-/** @var \App\Core\Router $router */
-
-$adminMw = [AuthMiddleware::class, new RoleMiddleware(['admin', 'super_admin'])];
-$superMw = [AuthMiddleware::class, new RoleMiddleware(['super_admin'])];
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\SuperAdminController;
+use Illuminate\Support\Facades\Route;
 
 // Administrator Routes
-$router->get('/admin', [AdminController::class, 'overview'], $adminMw);
-$router->get('/admin/users', [AdminController::class, 'users'], $adminMw);
-$router->post('/admin/users/{id}/status', [AdminController::class, 'updateUserStatus'], $adminMw);
-$router->get('/admin/sellers', [AdminController::class, 'sellers'], $adminMw);
-$router->post('/admin/sellers/{id}/approval', [AdminController::class, 'updateSellerApproval'], $adminMw);
-$router->get('/admin/categories', [AdminController::class, 'categories'], $adminMw);
-$router->post('/admin/categories/create', [AdminController::class, 'createCategory'], $adminMw);
-$router->get('/admin/products', [AdminController::class, 'products'], $adminMw);
-$router->post('/admin/products/{id}/moderate', [AdminController::class, 'moderateProduct'], $adminMw);
-$router->get('/admin/orders', [AdminController::class, 'orders'], $adminMw);
-$router->get('/admin/reviews', [AdminController::class, 'reviews'], $adminMw);
-$router->post('/admin/reviews/{id}/moderate', [AdminController::class, 'moderateReview'], $adminMw);
-$router->get('/admin/campaigns', [AdminController::class, 'campaigns'], $adminMw);
-$router->post('/admin/campaigns/create', [AdminController::class, 'createCampaign'], $adminMw);
-$router->get('/admin/tickets', [AdminController::class, 'tickets'], $adminMw);
-$router->post('/admin/tickets/{id}/update', [AdminController::class, 'updateTicket'], $adminMw);
-$router->get('/admin/reports', [AdminController::class, 'reports'], $adminMw);
+Route::middleware(['mx.auth', 'mx.role:admin,super_admin'])->prefix('admin')->group(function (): void {
+    Route::get('/', [AdminController::class, 'overview']);
+    Route::get('/users', [AdminController::class, 'users']);
+    Route::post('/users/{id}/status', [AdminController::class, 'updateUserStatus']);
+    Route::get('/sellers', [AdminController::class, 'sellers']);
+    Route::post('/sellers/{id}/approval', [AdminController::class, 'updateSellerApproval']);
+    Route::get('/categories', [AdminController::class, 'categories']);
+    Route::post('/categories/create', [AdminController::class, 'createCategory']);
+    Route::get('/products', [AdminController::class, 'products']);
+    Route::post('/products/{id}/moderate', [AdminController::class, 'moderateProduct']);
+    Route::get('/orders', [AdminController::class, 'orders']);
+    Route::get('/reviews', [AdminController::class, 'reviews']);
+    Route::post('/reviews/{id}/moderate', [AdminController::class, 'moderateReview']);
+    Route::get('/campaigns', [AdminController::class, 'campaigns']);
+    Route::post('/campaigns/create', [AdminController::class, 'createCampaign']);
+    Route::get('/tickets', [AdminController::class, 'tickets']);
+    Route::post('/tickets/{id}/update', [AdminController::class, 'updateTicket']);
+    Route::get('/reports', [AdminController::class, 'reports']);
+});
 
 // Super Administrator Routes (Owner-Only)
-$router->get('/super-admin', [SuperAdminController::class, 'overview'], $superMw);
-$router->get('/super-admin/admins', [SuperAdminController::class, 'admins'], $superMw);
-$router->post('/super-admin/admins/create', [SuperAdminController::class, 'createAdmin'], $superMw);
-$router->post('/super-admin/admins/{id}/status', [SuperAdminController::class, 'toggleAdminStatus'], $superMw);
-$router->get('/super-admin/roles', [SuperAdminController::class, 'roles'], $superMw);
-$router->post('/super-admin/roles/{id}/permissions', [SuperAdminController::class, 'syncRolePermissions'], $superMw);
-$router->get('/super-admin/settings', [SuperAdminController::class, 'settings'], $superMw);
-$router->post('/super-admin/settings', [SuperAdminController::class, 'updateSettings'], $superMw);
-$router->get('/super-admin/security', [SuperAdminController::class, 'securityConfig'], $superMw);
-$router->get('/super-admin/backups', [SuperAdminController::class, 'backups'], $superMw);
-$router->post('/super-admin/backups/create', [SuperAdminController::class, 'createBackup'], $superMw);
-$router->get('/super-admin/backups/{filename}/download', [SuperAdminController::class, 'downloadBackup'], $superMw);
-$router->get('/super-admin/export-report', [SuperAdminController::class, 'exportSystemReport'], $superMw);
-
+Route::middleware(['mx.auth', 'mx.role:super_admin'])->prefix('super-admin')->group(function (): void {
+    Route::get('/', [SuperAdminController::class, 'overview']);
+    Route::get('/admins', [SuperAdminController::class, 'admins']);
+    Route::post('/admins/create', [SuperAdminController::class, 'createAdmin']);
+    Route::post('/admins/{id}/status', [SuperAdminController::class, 'toggleAdminStatus']);
+    Route::get('/roles', [SuperAdminController::class, 'roles']);
+    Route::post('/roles/{id}/permissions', [SuperAdminController::class, 'syncRolePermissions']);
+    Route::get('/settings', [SuperAdminController::class, 'settings']);
+    Route::post('/settings', [SuperAdminController::class, 'updateSettings']);
+    Route::get('/security', [SuperAdminController::class, 'securityConfig']);
+    Route::get('/backups', [SuperAdminController::class, 'backups']);
+    Route::post('/backups/create', [SuperAdminController::class, 'createBackup']);
+    Route::get('/backups/{filename}/download', [SuperAdminController::class, 'downloadBackup']);
+    Route::get('/export-report', [SuperAdminController::class, 'exportSystemReport']);
+});

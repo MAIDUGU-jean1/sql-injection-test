@@ -1,24 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
-use App\Core\Env;
-
-$appEnv = strtolower((string) Env::get('APP_ENV', 'development'));
+$appEnv = strtolower((string) env('APP_ENV', 'development'));
 // Protected deployment forcibly disables vulnerable lab routes regardless of flag.
-$labEnabled = $appEnv !== 'production' && Env::bool('LAB_ENABLED', false);
+$labEnabled = $appEnv !== 'production' && filter_var(env('LAB_ENABLED', false), FILTER_VALIDATE_BOOLEAN);
 
 return [
     'app_env' => $appEnv,
     'lab_enabled' => $labEnabled,
     'session' => [
-        'name' => Env::get('SESSION_NAME', 'MARKETX_SESSID'),
-        'lifetime' => (int) Env::get('SESSION_LIFETIME', '7200'),
-        'secure' => $appEnv === 'production' ? true : Env::bool('SESSION_SECURE', false),
+        'name' => env('SESSION_NAME', 'MARKETX_SESSID'),
+        'lifetime' => (int) env('SESSION_LIFETIME', 120),
+        'secure' => $appEnv === 'production' ? true : filter_var(env('SESSION_SECURE', false), FILTER_VALIDATE_BOOLEAN),
         'httponly' => true,
-        'samesite' => 'Lax',
+        'samesite' => 'lax',
     ],
     'upload' => [
-        'max_bytes' => (int) Env::get('UPLOAD_MAX_BYTES', '2097152'),
+        'max_bytes' => (int) env('UPLOAD_MAX_BYTES', 2097152),
         'allowed_image_mimes' => [
             'image/jpeg' => 'jpg',
             'image/png' => 'png',
@@ -32,4 +31,3 @@ return [
         'Permissions-Policy' => 'geolocation=(), microphone=(), camera=()',
     ],
 ];
-

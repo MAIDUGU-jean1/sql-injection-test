@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Request;
-use App\Core\Session;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Session;
 use App\Security\Csrf;
 use App\Security\LabIsolationGuard;
 use App\Security\PasswordHasher;
@@ -358,7 +359,7 @@ final class SecurityLabService
         if ($scenario === 'session_fixation') {
             $suppliedSid = trim((string) ($input['lab_sid'] ?? 'ATTACKER_FIXED_SID_999'));
             if ($mode === 'vulnerable') {
-                Session::set('_lab_demo_sid', $suppliedSid);
+                Session::put('_lab_demo_sid', $suppliedSid);
                 return [
                     'ok' => true,
                     'session_id_before' => $suppliedSid,
@@ -367,7 +368,7 @@ final class SecurityLabService
                 ];
             }
             $newSid = bin2hex(random_bytes(16));
-            Session::set('_lab_demo_sid', $newSid);
+            Session::put('_lab_demo_sid', $newSid);
             return [
                 'ok' => true,
                 'session_id_before' => $suppliedSid,
@@ -397,22 +398,31 @@ final class SecurityLabService
     /**
      * 7.6 File Upload Vulnerability Demo (Always stored non-executably in storage/private_uploads/lab_uploads/)
      *
-     * @param array<string, mixed>|null $file
+     * @param UploadedFile|array<string, mixed>|null $file
      * @return array<string, mixed>
      */
-    public function runFileUploadDemo(string $mode, ?array $file, int $actorUserId, Request $req): array
+    public function runFileUploadDemo(string $mode, UploadedFile|array|null $file, int $actorUserId, Request $req): array
     {
-        if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-            return ['ok' => false, 'message' => 'Please choose a small test file to upload.'];
+        if ($file instanceof UploadedFile) {
+            if (!$file->isValid()) {
+                return ['ok' => false, 'message' => 'Upload error code: ' . $file->getError()];
+            }
+            $origName = $file->getClientOriginalName();
+            $reportedMime = (string) $file->getClientMimeType();
+            $tmpPath = $file->getRealPath() ?: $file->getPathname();
+            $size = (int) $file->getSize();
+        } else {
+            if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                return ['ok' => false, 'message' => 'Please choose a small test file to upload.'];
+            }
+            if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+                return ['ok' => false, 'message' => 'Upload error code: ' . (int) $file['error']];
+            }
+            $origName = (string) ($file['name'] ?? 'unnamed');
+            $reportedMime = (string) ($file['type'] ?? 'application/octet-stream');
+            $tmpPath = (string) ($file['tmp_name'] ?? '');
+            $size = (int) ($file['size'] ?? 0);
         }
-        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'message' => 'Upload error code: ' . (int) $file['error']];
-        }
-
-        $origName = (string) ($file['name'] ?? 'unnamed');
-        $reportedMime = (string) ($file['type'] ?? 'application/octet-stream');
-        $tmpPath = (string) ($file['tmp_name'] ?? '');
-        $size = (int) ($file['size'] ?? 0);
         if ($size <= 0 || $size > 1048576 || !is_file($tmpPath)) {
             return ['ok' => false, 'message' => 'Test file must be between 1 byte and 1 MB.'];
         }
