@@ -20,12 +20,18 @@ use Tests\TestCase;
 
 final class OfflineStubStatement extends PDOStatement
 {
-    public function __construct(private readonly array $rows = [], private readonly mixed $scalar = 0)
-    {
+    public int $execCount = 0;
+
+    public function __construct(
+        private readonly array $rows = [],
+        private readonly mixed $scalar = 0,
+        private readonly bool $scalarAfterSecondExecute = false,
+    ) {
     }
 
     public function execute(?array $params = null): bool
     {
+        $this->execCount++;
         return true;
     }
 
@@ -41,6 +47,9 @@ final class OfflineStubStatement extends PDOStatement
 
     public function fetchColumn(int $column = 0): mixed
     {
+        if ($this->scalarAfterSecondExecute) {
+            return $this->execCount > 1 ? $this->scalar : false;
+        }
         return $this->scalar;
     }
 }
@@ -49,13 +58,16 @@ final class OfflineStubPdo extends PDO
 {
     public array $queries = [];
 
-    public function __construct()
+    public function __construct(private readonly bool $simulateMissingRoleThenProvisioned = false)
     {
     }
 
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         $this->queries[] = $query;
+        if ($this->simulateMissingRoleThenProvisioned && str_contains($query, 'SELECT id FROM roles')) {
+            return new OfflineStubStatement([], 4, true);
+        }
         return new OfflineStubStatement([], 0);
     }
 
@@ -261,6 +273,18 @@ class SecurityAndSqlTest extends TestCase
         $labSeedStmts = \App\Support\SqlScriptRunner::splitStatements((string) file_get_contents(base_path('database/lab_seed.sql')));
         $this->assertGreaterThan(20, count($seedStmts));
         $this->assertGreaterThan(10, count($labSeedStmts));
+    }
+
+    public function test_rbac_service_auto_provisions_missing_system_role_on_assign(): void
+    {
+        $pdo = new OfflineStubPdo(simulateMissingRoleThenProvisioned: true);
+
+        $rbac = new \App\Services\RbacService($pdo);
+        $rbac->assignRoleBySlug(10, 'buyer', 10);
+
+        $joined = implode("\n", $pdo->queries);
+        $this->assertStringContainsString('INSERT IGNORE INTO roles', $joined);
+        $this->assertStringContainsString('INSERT IGNORE INTO user_roles', $joined);
     }
 }
 

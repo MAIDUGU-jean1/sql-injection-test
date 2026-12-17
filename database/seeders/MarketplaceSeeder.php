@@ -15,9 +15,9 @@ class MarketplaceSeeder extends Seeder
 {
     public function run(): void
     {
-        $existing = DB::selectOne('SELECT COUNT(*) AS cnt FROM roles');
+        $existing = DB::selectOne('SELECT COUNT(*) AS cnt FROM permissions');
         if ($existing && (int) $existing->cnt > 0) {
-            $this->command?->info('Marketplace roles already seeded; skipping duplicate insert.');
+            $this->command?->info('Marketplace data already seeded; skipping duplicate insert.');
             return;
         }
 

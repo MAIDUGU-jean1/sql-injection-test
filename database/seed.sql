@@ -12,7 +12,7 @@ SET time_zone = '+00:00';
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- 1. Roles
-INSERT INTO roles (id, slug, name, description, is_system) VALUES
+INSERT IGNORE INTO roles (id, slug, name, description, is_system) VALUES
 (1, 'super_admin', 'Super Administrator', 'Unrestricted platform owner with security, role, and backup control.', 1),
 (2, 'admin', 'Administrator', 'Marketplace supervisor handling moderation, users, orders, and forensics.', 1),
 (3, 'seller', 'Seller', 'Verified merchant managing storefronts, inventory, and order fulfillment.', 1),

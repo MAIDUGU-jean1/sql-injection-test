@@ -73,6 +73,13 @@ final class RbacService
         $stmt = $this->db->prepare('SELECT id FROM roles WHERE slug = :slug LIMIT 1');
         $stmt->execute([':slug' => $roleSlug]);
         $roleId = $stmt->fetchColumn();
+
+        if (!$roleId && isset(self::SYSTEM_ROLES[$roleSlug])) {
+            $this->ensureSystemRoles();
+            $stmt->execute([':slug' => $roleSlug]);
+            $roleId = $stmt->fetchColumn();
+        }
+
         if (!$roleId) {
             throw new \InvalidArgumentException('Unknown role: ' . $roleSlug);
         }
@@ -85,6 +92,29 @@ final class RbacService
             ':role_id' => (int) $roleId,
             ':assigned_by' => $assignedBy,
         ]);
+    }
+
+    /** @var array<string, array{id: int, name: string, description: string}> */
+    private const SYSTEM_ROLES = [
+        'super_admin' => ['id' => 1, 'name' => 'Super Administrator', 'description' => 'Unrestricted platform owner with security, role, and backup control.'],
+        'admin' => ['id' => 2, 'name' => 'Administrator', 'description' => 'Marketplace supervisor handling moderation, users, orders, and forensics.'],
+        'seller' => ['id' => 3, 'name' => 'Seller', 'description' => 'Verified merchant managing storefronts, inventory, and order fulfillment.'],
+        'buyer' => ['id' => 4, 'name' => 'Buyer', 'description' => 'Marketplace customer browsing products, ordering, and earning rewards.'],
+    ];
+
+    private function ensureSystemRoles(): void
+    {
+        $stmt = $this->db->prepare(
+            'INSERT IGNORE INTO roles (id, slug, name, description, is_system) VALUES (:id, :slug, :name, :desc, 1)'
+        );
+        foreach (self::SYSTEM_ROLES as $slug => $meta) {
+            $stmt->execute([
+                ':id' => $meta['id'],
+                ':slug' => $slug,
+                ':name' => $meta['name'],
+                ':desc' => $meta['description'],
+            ]);
+        }
     }
 
     public function replaceUserRole(int $userId, string $roleSlug, ?int $assignedBy = null): void
